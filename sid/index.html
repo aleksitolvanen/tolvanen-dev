@@ -117,6 +117,7 @@ footer p { max-width: 80ch; margin: .6rem 0; }
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
+  touch-action: none;
 }
 #seek::-webkit-slider-runnable-track {
   height: 6px;
@@ -138,6 +139,17 @@ footer p { max-width: 80ch; margin: .6rem 0; }
   .deck { flex-wrap: wrap; gap: 0 .5rem; }
   .keys button { width: 2.5rem; }
   #time { flex-basis: 100%; text-align: right; font-size: .9em; }
+  /* The seek bar goes above the buttons, away from the edge of the screen, and is a thumb tall. */
+  body { padding-bottom: 11.5rem; }
+  #player { display: flex; flex-direction: column; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+  #scope { height: 1.75rem; }
+  #seek { order: 1; height: 2.75rem; }
+  .deck { order: 2; width: 100%; }
+  #seek::-webkit-slider-runnable-track { height: 8px; }
+  #seek::-webkit-slider-thumb { width: 20px; height: 28px; margin-top: -10px; }
+  #seek::-moz-range-track { height: 8px; }
+  #seek::-moz-range-progress { height: 8px; }
+  #seek::-moz-range-thumb { width: 20px; height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ready::after { animation: none; }
@@ -327,16 +339,16 @@ function show() {
   rows.forEach((row, i) => (i === cur ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current")));
   $("now-title").textContent = e.of > 1 ? `${e.n} ${e.s}/${e.of}` : e.n;
   $("now-by").textContent = message || `${e.a} · ${e.c}`;
-  // The emulator cannot skip, so a seek shows it running up to the place asked for.
-  $("time").textContent = active && !started ? (position ? `${clock(sought)} » ${clock(position)}` : "loading") : `${clock(position)} / ${clock(length(e))}`;
   $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("toggle-icon").setAttribute("d", playing ? "M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" : "M7 4v16l13-8z");
   const seek = $("seek");
   seek.max = length(e);
-  if (!dragging) {
-    seek.value = position;
-    seek.style.setProperty("--fill", `${(position / length(e)) * 100}%`);
-  }
+  if (!dragging) seek.value = position;
+  seek.style.setProperty("--fill", `${(seek.value / length(e)) * 100}%`);
+  let time = `${clock(dragging ? +seek.value : position)} / ${clock(length(e))}`;
+  // The emulator cannot skip, so a seek shows it running up to the place asked for.
+  if (active && !started && !dragging) time = position ? `${clock(sought)} » ${clock(position)}` : "loading";
+  $("time").textContent = time;
   document.title = active ? `${e.n} · Aleksis SID playlist` : "Aleksis SID playlist";
   if (active && "mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: $("now-title").textContent, artist: e.a, album: "Aleksis SID playlist" });
@@ -386,11 +398,23 @@ function scope() {
 $("toggle").onclick = toggle;
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
-$("seek").oninput = () => (dragging = true);
+// While the bar is held it shows where the finger is, not where the tune is.
+let grabbed;
+$("seek").onpointerdown = (ev) => {
+  grabbed = ev.target.value;
+  dragging = true;
+};
+$("seek").oninput = () => {
+  dragging = true;
+  show();
+};
 $("seek").onchange = (ev) => {
   dragging = false;
   play(cur, Math.min(+ev.target.value, length(entries[cur]) - 1));
 };
+// Letting go where it was grabbed fires no change event.
+$("seek").onpointerup = (ev) => ev.target.value === grabbed && (dragging = false);
+$("seek").onpointercancel = () => (dragging = false);
 // A button clicked with the mouse gives focus back, so that Space pauses
 // instead of pressing that button again.
 addEventListener("click", (ev) => ev.detail && ev.target.closest("button")?.blur());
