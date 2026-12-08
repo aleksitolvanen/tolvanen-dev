@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aleksis SID playlist</title>
+<meta name="description" content="A Commodore 64 playlist from 2002, played in the browser by an emulated SID chip.">
+<meta name="theme-color" content="#6c5eb5">
+<style>
+:root {
+  --border: #6c5eb5;
+  --screen: #352879;
+  --ink: #fff;
+  --dim: #aaa0ea;
+  --line: #4a3d95;
+  --bar: #1b1443;
+  --gutter: clamp(.5rem, 3vw, 2.5rem);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--border); }
+body {
+  margin: 0;
+  padding: var(--gutter) var(--gutter) 9.5rem;
+  font: 15px/1.45 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  color: var(--ink);
+}
+main {
+  max-width: 64rem;
+  min-height: calc(100vh - 9.5rem - var(--gutter));
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem) clamp(.75rem, 3vw, 2.5rem) 2rem;
+  background: var(--screen);
+}
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+header { text-transform: uppercase; }
+h1, .stats, .ready { margin: 0; font: inherit; font-size: clamp(15px, 2.6vw, 22px); }
+h1, .stats { text-align: center; }
+.stats { margin: 1lh 0; color: var(--dim); }
+.ready::after {
+  content: "";
+  display: block;
+  width: 1ch;
+  height: 1lh;
+  background: var(--dim);
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { background: none; } }
+.intro { max-width: 68ch; margin: 2rem 0 2.5rem; color: var(--dim); text-transform: none; }
+
+ol { margin: 0; padding: 0; list-style: none; }
+.row, .cols {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) 5ch;
+  gap: 0 2ch;
+  padding: .35rem .75rem;
+}
+.cols { color: var(--dim); text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover { background: rgb(255 255 255 / .08); }
+.row[aria-current] { background: var(--border); }
+.meta { display: contents; }
+.num, .dur { text-align: right; font-variant-numeric: tabular-nums; }
+.num, .by, .rel, .dur { color: var(--dim); }
+.row[aria-current] span { color: var(--ink); }
+.title, .by, .rel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { margin-left: 1ch; padding: 0 .5ch; border: 1px solid; font-size: .8em; color: var(--dim); }
+
+footer { margin-top: 2.5rem; color: var(--dim); font-size: .87rem; }
+footer p { max-width: 80ch; margin: .6rem 0; }
+
+#player {
+  position: fixed;
+  inset: auto 0 0;
+  padding: 0 var(--gutter) env(safe-area-inset-bottom);
+  background: var(--bar);
+  border-top: 3px solid var(--border);
+}
+#player > * { max-width: 64rem; margin-inline: auto; }
+#scope { display: block; width: 100%; height: 2.5rem; }
+.deck { display: flex; align-items: center; gap: 1rem; }
+.keys { display: flex; gap: .25rem; }
+.keys button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.keys button:hover { background: rgb(255 255 255 / .1); }
+.keys svg { width: 1.5rem; height: 1.5rem; fill: currentColor; }
+#toggle { background: var(--border); }
+#toggle:hover { background: #7d70c4; }
+.now { flex: 1; min-width: 0; }
+.now div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#now-by { color: var(--dim); }
+#time { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#seek {
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  margin-block: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+#seek::-webkit-slider-runnable-track {
+  height: 6px;
+  background: linear-gradient(var(--dim), var(--dim)) 0 / var(--fill, 0%) 100% no-repeat var(--line);
+}
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 16px; margin-top: -5px; background: var(--ink); }
+#seek::-moz-range-track { height: 6px; background: var(--line); }
+#seek::-moz-range-progress { height: 6px; background: var(--dim); }
+#seek::-moz-range-thumb { width: 10px; height: 16px; border: 0; border-radius: 0; background: var(--ink); }
+
+@media (max-width: 720px) {
+  body { font-size: 14px; }
+  .cols { display: none; }
+  .row { grid-template-columns: 3ch minmax(0, 1fr) 5ch; padding-inline: .25rem; gap: 0 1.5ch; }
+  .meta { display: block; grid-area: 2 / 2; color: var(--dim); font-size: .9em; }
+  .by, .rel { white-space: normal; }
+  .rel::before { content: " · "; }
+  .dur { grid-area: 1 / 3; }
+  .deck { flex-wrap: wrap; gap: 0 .5rem; }
+  .keys button { width: 2.5rem; }
+  #time { flex-basis: 100%; text-align: right; font-size: .9em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ready::after { animation: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>**** Aleksis SID playlist ****</h1>
+    <p class="stats" id="stats"></p>
+    <p class="ready">Ready.</p>
+    <p class="intro">A Commodore 64 playlist I put together in Sidplay in 2002: game and demo music from the High Voltage SID Collection, with my own play times and fades. Nothing here is a recording. Your browser runs each tune's original 6510 code against an emulated SID chip.</p>
+  </header>
+
+  <div class="cols" aria-hidden="true"><span class="num">#</span><span>Tune</span><span>Composer</span><span>Released</span><span class="dur">Time</span></div>
+  <ol id="list"></ol>
+
+  <footer>
+    <p>Tunes from the <a href="https://www.hvsc.c64.org/">High Voltage SID Collection</a>; each belongs to its composer. Original was from HVSC #30 but this page plays from HVSC #85.</p>
+    <p>Emulation by <a href="https://github.com/libsidplayfp/libsidplayfp">libsidplayfp</a>, compiled to WebAssembly by <a href="https://github.com/chrisgleissner/libsidplayfp-wasm">libsidplayfp-wasm</a> and used unmodified under the GPL, version 2 or later: <a href="engine/LICENSE">licence</a>, <a href="engine/THIRD-PARTY-NOTICES.md">notices</a>, <a href="engine/complete-source.tar.gz">source</a>.</p>
+  </footer>
+</main>
+
+<section id="player" aria-label="Player">
+  <canvas id="scope" aria-hidden="true"></canvas>
+  <div class="deck">
+    <div class="keys">
+      <button id="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg></button>
+      <button id="toggle" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path id="toggle-icon" d="M7 4v16l13-8z"/></svg></button>
+      <button id="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16.5 5H19v14h-2.5zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <div class="now">
+      <div id="now-title"></div>
+      <div id="now-by" role="status"></div>
+    </div>
+    <div id="time"></div>
+  </div>
+  <input id="seek" type="range" min="0" step="1" value="0" aria-label="Position">
+</section>
+
+<script type="application/json" id="playlist">[{"f":"MUSICIANS/G/Gray_Fred/Mutants.sid","s":1,"of":2,"n":"Mutants","a":"Fred Gray","c":"1987 Ocean","t":248,"fo":0},{"f":"MUSICIANS/G/Gray_Fred/Mutants.sid","s":2,"of":2,"n":"Mutants","a":"Fred Gray","c":"1987 Ocean","t":122,"fo":15},{"f":"MUSICIANS/D/Daglish_Ben/Last_Ninja.sid","s":4,"of":11,"n":"The Last Ninja","a":"Ben Daglish & Anthony Lees","c":"1987 System 3","t":110,"fo":10},{"f":"MUSICIANS/D/Daglish_Ben/Cobra.sid","s":1,"of":9,"n":"Cobra","a":"Ben Daglish","c":"1986 Ocean","t":91,"fo":7},{"f":"MUSICIANS/D/Daglish_Ben/Thing_Bounces_Back.sid","s":3,"of":32,"n":"Thing Bounces Back","a":"Ben Daglish","c":"1987 Gremlin Graphics","t":60,"fo":4},{"f":"MUSICIANS/D/Daglish_Ben/Bulldog.sid","s":1,"of":1,"n":"Bulldog","a":"Ben Daglish","c":"1986 Gremlin Graphics","t":54,"fo":12},{"f":"MUSICIANS/D/Daglish_Ben/Ark_Pandora.sid","s":1,"of":10,"n":"Ark Pandora","a":"Ben Daglish & Antony Crowther","c":"1986 Rino Marketing","t":84,"fo":0},{"f":"MUSICIANS/D/Daglish_Ben/Vikings.sid","s":4,"of":6,"n":"The Vikings","a":"Ben Daglish","c":"1987 Kele Line","t":144,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Wizball.sid","s":2,"of":9,"n":"Wizball","a":"Martin Galway","c":"1987 Ocean","t":84,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Wizball.sid","s":4,"of":9,"n":"Wizball","a":"Martin Galway","c":"1987 Ocean","t":116,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Wizball.sid","s":5,"of":9,"n":"Wizball","a":"Martin Galway","c":"1987 Ocean","t":37,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Wizball.sid","s":7,"of":9,"n":"Wizball","a":"Martin Galway","c":"1987 Ocean","t":141,"fo":0},{"f":"MUSICIANS/G/Galway_Martin/Rambo_First_Blood_Part_II.sid","s":1,"of":24,"n":"Rambo: First Blood Part II","a":"Martin Galway","c":"1985 Ocean","t":98,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Arkanoid.sid","s":1,"of":20,"n":"Arkanoid","a":"Martin Galway","c":"1987 Imagine","t":142,"fo":0},{"f":"MUSICIANS/G/Galway_Martin/Arkanoid.sid","s":2,"of":20,"n":"Arkanoid","a":"Martin Galway","c":"1987 Imagine","t":56,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Comic_Bakery.sid","s":1,"of":14,"n":"Comic Bakery","a":"Martin Galway","c":"1986 Imagine","t":138,"fo":0},{"f":"MUSICIANS/G/Galway_Martin/Comic_Bakery.sid","s":2,"of":14,"n":"Comic Bakery","a":"Martin Galway","c":"1986 Imagine","t":57,"fo":10},{"f":"MUSICIANS/G/Galway_Martin/Comic_Bakery.sid","s":3,"of":14,"n":"Comic Bakery","a":"Martin Galway","c":"1986 Imagine","t":57,"fo":5},{"f":"MUSICIANS/G/Galway_Martin/Mikie.sid","s":4,"of":12,"n":"Mikie","a":"Martin Galway","c":"1986 Imagine","t":93,"fo":4},{"f":"MUSICIANS/G/Galway_Martin/Ocean_Loader_2.sid","s":1,"of":1,"n":"Ocean Loader 2","a":"Martin Galway","c":"1985 Ocean","t":218,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Sanxion.sid","s":1,"of":2,"n":"Sanxion","a":"Rob Hubbard","c":"1986 Thalamus","t":330,"fo":0},{"f":"MUSICIANS/H/Hubbard_Rob/Sanxion.sid","s":2,"of":2,"n":"Sanxion","a":"Rob Hubbard","c":"1986 Thalamus","t":186,"fo":0},{"f":"MUSICIANS/H/Hubbard_Rob/International_Karate.sid","s":1,"of":1,"n":"International Karate","a":"Rob Hubbard","c":"1986 System 3","t":87,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Commando.sid","s":1,"of":19,"n":"Commando","a":"Rob Hubbard","c":"1985 Elite","t":166,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Delta.sid","s":12,"of":13,"n":"Delta","a":"Rob Hubbard","c":"1987 Thalamus","t":191,"fo":11},{"f":"MUSICIANS/H/Hubbard_Rob/Delta.sid","s":13,"of":13,"n":"Delta","a":"Rob Hubbard","c":"1987 Thalamus","t":105,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Monty_on_the_Run.sid","s":1,"of":19,"n":"Monty on the Run","a":"Rob Hubbard","c":"1985 Gremlin Graphics","t":167,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Crazy_Comets.sid","s":1,"of":17,"n":"Crazy Comets","a":"Rob Hubbard","c":"1985 Martech","t":92,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Knucklebusters.sid","s":2,"of":11,"n":"Knucklebusters","a":"Rob Hubbard","c":"1986 Melbourne House","t":201,"fo":0},{"f":"MUSICIANS/H/Hubbard_Rob/Auf_Wiedersehen_Monty.sid","s":1,"of":13,"n":"Auf Wiedersehen Monty","a":"Rob Hubbard & Ben Daglish","c":"1987 Gremlin Graphics","t":208,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Nemesis_the_Warlock.sid","s":1,"of":15,"n":"Nemesis the Warlock","a":"Rob Hubbard","c":"1987 Martech","t":444,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Lightforce.sid","s":1,"of":1,"n":"Lightforce","a":"Rob Hubbard","c":"1986 Faster Than Light (FTL)","t":421,"fo":0},{"f":"MUSICIANS/H/Hubbard_Rob/IK_plus.sid","s":1,"of":3,"n":"IK+","a":"Rob Hubbard","c":"1987 System 3","t":180,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/Zoids.sid","s":1,"of":3,"n":"Zoids","a":"Rob Hubbard","c":"1986 Martech","t":167,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/One_Man_and_his_Droid.sid","s":1,"of":14,"n":"One Man and his Droid","a":"Rob Hubbard","c":"1985 Mastertronic","t":184,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/ACE_II.sid","s":1,"of":1,"n":"ACE II","a":"Rob Hubbard","c":"1987 Cascade Games","t":147,"fo":10},{"f":"MUSICIANS/H/Hubbard_Rob/BMX_Kidz.sid","s":1,"of":4,"n":"BMX Kidz","a":"Rob Hubbard & Jori Olkkonen","c":"1988 Firebird","t":103,"fo":3},{"f":"MUSICIANS/H/Hubbard_Rob/Warhawk.sid","s":1,"of":18,"n":"Warhawk","a":"Rob Hubbard","c":"1986 Firebird","t":174,"fo":11},{"f":"MUSICIANS/T/Tel_Jeroen/Cybernoid_II.sid","s":1,"of":2,"n":"Cybernoid II","a":"Jeroen Tel","c":"1988 Hewson","t":279,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Cybernoid.sid","s":1,"of":2,"n":"Cybernoid","a":"Jeroen Tel","c":"1988 Hewson","t":302,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Myth.sid","s":1,"of":3,"n":"Myth","a":"Jeroen Tel","c":"1989 System 3","t":104,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Myth.sid","s":3,"of":3,"n":"Myth","a":"Jeroen Tel","c":"1989 System 3","t":142,"fo":0},{"f":"MUSICIANS/T/Tel_Jeroen/RoboCop_3.sid","s":1,"of":20,"n":"RoboCop 3","a":"Jeroen Tel","c":"1992 Ocean","t":141,"fo":12},{"f":"MUSICIANS/T/Tel_Jeroen/RoboCop_3.sid","s":4,"of":20,"n":"RoboCop 3","a":"Jeroen Tel","c":"1992 Ocean","t":60,"fo":6},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":1,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":179,"fo":14},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":2,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":92,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":3,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":127,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":5,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":79,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":7,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":94,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Turbo_Outrun.sid","s":11,"of":12,"n":"Turbo Outrun","a":"Jeroen Tel","c":"1989 US Gold/Probe","t":31,"fo":0},{"f":"MUSICIANS/T/Tel_Jeroen/Hawkeye.sid","s":9,"of":12,"n":"Hawkeye","a":"Jeroen Tel","c":"1988 Thalamus","t":56,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Kinetix.sid","s":1,"of":3,"n":"Kinetix","a":"Jeroen Tel","c":"1988 Digital Design","t":160,"fo":7},{"f":"MUSICIANS/T/Tel_Jeroen/Kinetix.sid","s":2,"of":3,"n":"Kinetix","a":"Jeroen Tel","c":"1988 Digital Design","t":207,"fo":16},{"f":"MUSICIANS/T/Tel_Jeroen/Afterburner.sid","s":1,"of":8,"n":"Afterburner","a":"Jeroen Tel","c":"1989 Sega","t":142,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Afterburner.sid","s":2,"of":8,"n":"Afterburner","a":"Jeroen Tel","c":"1989 Sega","t":119,"fo":10},{"f":"MUSICIANS/T/Tel_Jeroen/Afterburner.sid","s":5,"of":8,"n":"Afterburner","a":"Jeroen Tel","c":"1989 Sega","t":79,"fo":10},{"f":"MUSICIANS/O/Ouwehand_Reyn/Last_Ninja_3.sid","s":5,"of":10,"n":"Last Ninja 3","a":"Reyn Ouwehand","c":"1991 System 3","t":115,"fo":127},{"f":"MUSICIANS/O/Ouwehand_Reyn/Last_Ninja_3.sid","s":8,"of":10,"n":"Last Ninja 3","a":"Reyn Ouwehand","c":"1991 System 3","t":132,"fo":10},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":1,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":149,"fo":13},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":2,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":338,"fo":0},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":3,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":92,"fo":10},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":4,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":94,"fo":10},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":6,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":367,"fo":0},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":8,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":94,"fo":10},{"f":"MUSICIANS/G/Gray_Matt/Last_Ninja_2.sid","s":10,"of":13,"n":"Last Ninja 2","a":"Matt Gray","c":"1988 System 3","t":89,"fo":10},{"f":"MUSICIANS/C/Cooksey_Mark/Ghosts_n_Goblins.sid","s":2,"of":2,"n":"Ghosts'n Goblins","a":"Mark Cooksey","c":"1986 Elite","t":106,"fo":13},{"f":"MUSICIANS/B/Brennan_Neil/Way_of_the_Exploding_Fist.sid","s":2,"of":5,"n":"The Way of the Exploding Fist","a":"Neil Brennan","c":"1985 Melbourne House","t":66,"fo":10},{"f":"MUSICIANS/H/Huelsbeck_Chris/R-Type.sid","s":1,"of":14,"n":"R-Type","a":"Chris Hülsbeck & Ramiro Vaca","c":"1988 Activision","t":149,"fo":15},{"f":"MUSICIANS/H/Huelsbeck_Chris/R-Type.sid","s":4,"of":14,"n":"R-Type","a":"Chris Hülsbeck & Ramiro Vaca","c":"1988 Activision","t":86,"fo":10},{"f":"MUSICIANS/H/Huelsbeck_Chris/R-Type.sid","s":5,"of":14,"n":"R-Type","a":"Chris Hülsbeck & Ramiro Vaca","c":"1988 Activision","t":80,"fo":10},{"f":"MUSICIANS/H/Huelsbeck_Chris/Great_Giana_Sisters.sid","s":3,"of":23,"n":"The Great Giana Sisters","a":"Chris Hülsbeck","c":"1987 Time Warp","t":79,"fo":10},{"f":"MUSICIANS/H/Huelsbeck_Chris/Great_Giana_Sisters.sid","s":5,"of":23,"n":"The Great Giana Sisters","a":"Chris Hülsbeck","c":"1987 Time Warp","t":160,"fo":18},{"f":"MUSICIANS/H/Huelsbeck_Chris/Antics_Dulcedo_Cogitationis.sid","s":1,"of":8,"n":"The Antics: Dulcedo Cogitationis","a":"Chris Hülsbeck","c":"1987 Time Warp","t":144,"fo":10},{"f":"MUSICIANS/H/Huelsbeck_Chris/Katakis.sid","s":1,"of":34,"n":"Katakis","a":"Chris Hülsbeck","c":"1988 Rainbow Arts","t":72,"fo":0},{"f":"MUSICIANS/H/Huelsbeck_Chris/Katakis.sid","s":2,"of":34,"n":"Katakis","a":"Chris Hülsbeck","c":"1988 Rainbow Arts","t":89,"fo":13},{"f":"MUSICIANS/H/Huelsbeck_Chris/Katakis.sid","s":5,"of":34,"n":"Katakis","a":"Chris Hülsbeck","c":"1988 Rainbow Arts","t":94,"fo":10},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":2,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":101,"fo":0},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":7,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":109,"fo":14},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":8,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":150,"fo":10},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":9,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":280,"fo":19},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":10,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":272,"fo":0},{"f":"MUSICIANS/F/Follin_Tim/Ghouls_n_Ghosts.sid","s":11,"of":32,"n":"Ghouls 'n' Ghosts","a":"Tim Follin","c":"1989 US Gold/Capcom","t":234,"fo":16},{"f":"MUSICIANS/F/Follin_Tim/Gauntlet_III.sid","s":1,"of":2,"n":"Gauntlet III","a":"Tim & Geoff Follin","c":"1992 US Gold","t":125,"fo":0},{"f":"MUSICIANS/F/Follin_Tim/Gauntlet_III.sid","s":2,"of":2,"n":"Gauntlet III","a":"Tim & Geoff Follin","c":"1992 US Gold","t":71,"fo":10},{"f":"MUSICIANS/F/Follin_Tim/Scumball.sid","s":1,"of":1,"n":"Scumball","a":"Tim Follin","c":"1988 Bulldog","t":71,"fo":0},{"f":"MUSICIANS/B/Bjerregaard_Johannes/Nightdawn.sid","s":2,"of":4,"n":"Nightdawn","a":"Johannes Bjerregaard","c":"1988 ACE Software/Magic Bytes","t":55,"fo":0},{"f":"MUSICIANS/B/Bjerregaard_Johannes/Nightdawn.sid","s":4,"of":4,"n":"Nightdawn","a":"Johannes Bjerregaard","c":"1988 ACE Software/Magic Bytes","t":56,"fo":10},{"f":"MUSICIANS/B/Bjerregaard_Johannes/Thunder_Force.sid","s":1,"of":4,"n":"Thunder Force","a":"Johannes Bjerregaard","c":"1987 Rack-It","t":46,"fo":0},{"f":"MUSICIANS/B/Bjerregaard_Johannes/Thunder_Force.sid","s":4,"of":4,"n":"Thunder Force","a":"Johannes Bjerregaard","c":"1987 Rack-It","t":61,"fo":10},{"f":"MUSICIANS/B/Bjerregaard_Johannes/Crazy_Comets_remix.sid","s":1,"of":1,"n":"Crazy Comets (remix)","a":"Johannes Bjerregaard","c":"1987 Johannes Bjerregaard","t":67,"fo":10},{"f":"MUSICIANS/D/Deenen_Charles/Zamzara.sid","s":1,"of":3,"n":"Zamzara","a":"Charles Deenen","c":"1989 Rack-It","t":102,"fo":10},{"f":"MUSICIANS/D/Deenen_Charles/Zamzara.sid","s":2,"of":3,"n":"Zamzara","a":"Charles Deenen","c":"1989 Rack-It","t":50,"fo":10},{"f":"MUSICIANS/J/Joseph_Richard/Defender_of_the_Crown.sid","s":1,"of":10,"n":"Defender of the Crown","a":"Richard Joseph","c":"1987 Cinemaware","t":58,"fo":0},{"f":"MUSICIANS/J/Joseph_Richard/Defender_of_the_Crown.sid","s":8,"of":10,"n":"Defender of the Crown","a":"Richard Joseph","c":"1987 Cinemaware","t":19,"fo":5},{"f":"MUSICIANS/C/Clarke_Peter/Ocean_Loader_3.sid","s":1,"of":1,"n":"Ocean Loader 3","a":"Peter Clarke","c":"1987 Ocean","t":172,"fo":0},{"f":"MUSICIANS/C/Clarke_Peter/Mission_of_Mercy.sid","s":1,"of":1,"n":"Mission of Mercy","a":"Peter Clarke","c":"1986 Peter Clarke","t":66,"fo":12},{"f":"MUSICIANS/F/Future_Freak/Cooperation_Demo.sid","s":1,"of":1,"n":"Cooperation Demo","a":"Kim Christensen (Future Freak)","c":"1987 New Life/Dexion/Zargon","t":79,"fo":10},{"f":"MUSICIANS/Y/Yip/Scroll_Machine.sid","s":9,"of":10,"n":"Scroll Machine","a":"Jori Olkkonen (Yip)","c":"1986 Purebyte","t":111,"fo":10},{"f":"MUSICIANS/Y/Yip/Scroll_Machine.sid","s":10,"of":10,"n":"Scroll Machine","a":"Jori Olkkonen (Yip)","c":"1986 Purebyte","t":70,"fo":16},{"f":"MUSICIANS/W/Walker_Martin/Snare.sid","s":1,"of":6,"n":"Snare","a":"Martin Walker","c":"1989 Thalamus","t":84,"fo":10},{"f":"MUSICIANS/H/Hatlelid_Kris/Grand_Prix_Circuit.sid","s":1,"of":3,"n":"Grand Prix Circuit","a":"Kris Hatlelid","c":"1988 Accolade","t":69,"fo":10},{"f":"MUSICIANS/H/Hatlelid_Kris/Grand_Prix_Circuit.sid","s":2,"of":3,"n":"Grand Prix Circuit","a":"Kris Hatlelid","c":"1988 Accolade","t":59,"fo":10},{"f":"MUSICIANS/C/Crowther_Antony/Zig_Zag.sid","s":2,"of":2,"n":"Zig Zag","a":"Antony Crowther","c":"1987 Mirrorsoft","t":98,"fo":8},{"f":"MUSICIANS/W/Whittaker_David/Glider_Rider.sid","s":1,"of":3,"n":"Glider Rider","a":"David Whittaker","c":"1986 Quicksilva","t":136,"fo":12},{"f":"MUSICIANS/B/Baldwin_Neil/Another_Tune_for_Joanne.sid","s":1,"of":1,"n":"Another Tune for Joanne","a":"Neil Baldwin (Demon)","c":"1988 Neil Baldwin","t":93,"fo":10},{"f":"MUSICIANS/W/Whittaker_David/Speedball.sid","s":1,"of":7,"n":"Speedball","a":"David Whittaker","c":"1989 Image Works","t":189,"fo":9},{"f":"MUSICIANS/W/Walker_Martin/Speedball_2.sid","s":1,"of":1,"n":"Speedball 2","a":"Martin Walker","c":"1991 Image Works","t":174,"fo":0},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":1,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":87,"fo":0},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":2,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":66,"fo":0},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":3,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":77,"fo":0},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":4,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":53,"fo":17},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":5,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":45,"fo":11},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":8,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":22,"fo":0},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":9,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":46,"fo":10},{"f":"GAMES/S-Z/Zak_McKracken.sid","s":10,"of":74,"n":"Zak McKracken","a":"Matthew Kane","c":"1988 Lucasfilm Games","t":6,"fo":0},{"f":"MUSICIANS/B/Blues_Muz/Gallefoss_Glenn/GRG_in_Cyberspace.sid","s":1,"of":1,"n":"GRG in Cyberspace","a":"Glenn Rune Gallefoss","c":"1999 SHAPE/Blues Muz'","t":226,"fo":0},{"f":"MUSICIANS/B/Blues_Muz/Gallefoss_Glenn/Zoophyte.sid","s":1,"of":1,"n":"Zoophyte","a":"Glenn Rune Gallefoss","c":"1995 SHAPE/Blues Muz'","t":219,"fo":11},{"f":"MUSICIANS/B/Blues_Muz/Gallefoss_Glenn/Zakazazam.sid","s":1,"of":1,"n":"Zakazazam","a":"Glenn Rune Gallefoss","c":"1998 SHAPE/Blues Muz'","t":174,"fo":11},{"f":"MUSICIANS/B/Blues_Muz/Gallefoss_Glenn/Zexest.sid","s":1,"of":1,"n":"Zexest","a":"Glenn Rune Gallefoss (Shark)","c":"1992 Digital Designs","t":107,"fo":23},{"f":"MUSICIANS/C/Codehead/Jari_Tyyli_Theme.sid","s":1,"of":1,"n":"Jari Tyyli Theme","a":"Samuli Piela (Codehead)","c":"1999 Suolahappo","t":189,"fo":0}]</script>
+<script>
+const entries = JSON.parse(document.getElementById("playlist").textContent);
+const $ = (id) => document.getElementById(id);
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const length = (e) => e.t + e.fo;
+
+let ctx, node, worker, analyser, ready;
+let seq = 0; // id of the newest play request; older ones are ignored everywhere
+let cur = 0;
+let active = false, paused = false, started = false, dragging = false;
+let position = 0, sought = 0;
+let message = "";
+const tunes = new Map();
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+const rows = entries.map((e, i) => {
+  const row = el("button", "row", "");
+  row.type = "button";
+  const title = el("span", "title", e.n);
+  if (e.of > 1) title.append(el("span", "sub", `${e.s}/${e.of}`));
+  const meta = el("span", "meta", "");
+  meta.append(el("span", "by", e.a), el("span", "rel", e.c));
+  row.append(el("span", "num", i + 1), title, meta, el("span", "dur", clock(length(e))));
+  row.onclick = () => play(i);
+  const li = document.createElement("li");
+  li.append(row);
+  $("list").append(li);
+  return row;
+});
+
+const total = entries.reduce((sum, e) => sum + length(e), 0);
+$("stats").textContent = `${entries.length} SID tunes, ${Math.floor(total / 3600)} h ${Math.floor(total % 3600 / 60)} min`;
+
+function tune(file) {
+  if (!tunes.has(file)) {
+    const loading = fetch("tunes/" + file).then((r) => {
+      if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
+    loading.catch(() => tunes.delete(file));
+    tunes.set(file, loading);
+  }
+  return tunes.get(file);
+}
+
+// Called from a click, so that the context is allowed to make sound.
+function audio() {
+  if (!ctx) {
+    ctx = new AudioContext({ latencyHint: "playback" });
+    ready = (async () => {
+      await ctx.audioWorklet.addModule("worklet.js");
+      node = new AudioWorkletNode(ctx, "sid-out", { numberOfInputs: 0, outputChannelCount: [1] });
+      analyser = new AnalyserNode(ctx, { fftSize: 2048 });
+      node.connect(analyser).connect(ctx.destination);
+      worker = new Worker("worker.js", { type: "module" });
+      const { port1, port2 } = new MessageChannel();
+      worker.postMessage({ port: port1, rate: ctx.sampleRate }, [port1]);
+      node.port.postMessage({ engine: port2 }, [port2]);
+      node.port.onmessage = ({ data }) => onAudio(data);
+      worker.onmessage = ({ data }) => onWorker(data);
+      worker.onerror = () => fail("The emulator did not start in this browser.");
+    })();
+  }
+  ctx.resume();
+  return ready;
+}
+
+async function play(i, start = 0) {
+  const id = ++seq, e = entries[i];
+  cur = i;
+  active = true;
+  paused = started = false;
+  position = start;
+  sought = 0;
+  message = "";
+  show();
+  history.replaceState(null, "", "#" + (i + 1));
+  try {
+    await audio();
+    const bytes = await tune(e.f);
+    if (id !== seq) return;
+    const rate = ctx.sampleRate, end = Math.round(length(e) * rate);
+    worker.postMessage({ id, bytes, song: e.s - 1, start });
+    // An entry without a fade still gets 30 ms of one, or it ends in a click.
+    node.port.postMessage({ id, pos: Math.round(start * rate), end, fadeAt: e.fo ? e.t * rate : end - Math.round(.03 * rate) });
+    tune(entries[(i + 1) % entries.length].f).catch(() => {});
+  } catch (err) {
+    if (id === seq) fail(`Could not play this: ${err.message}`);
+  }
+}
+
+function stop() {
+  seq++;
+  node?.port.postMessage({ id: 0 });
+  active = false;
+  position = 0;
+  show();
+}
+
+function fail(text) {
+  stop();
+  message = text;
+  show();
+}
+
+function onAudio(m) {
+  if (m.id !== seq) return;
+  if (m.ended) return cur + 1 < entries.length ? play(cur + 1) : stop();
+  started = true;
+  position = m.pos / ctx.sampleRate;
+  show();
+}
+
+function onWorker(m) {
+  if (m.id !== seq) return;
+  if (m.error) fail(`Could not play this: ${m.error}`);
+  else {
+    sought = m.sought;
+    show();
+  }
+}
+
+function toggle() {
+  if (!active) return play(cur);
+  paused = !paused;
+  if (paused) ctx.suspend();
+  else ctx.resume();
+  show();
+}
+
+function step(by) {
+  if (by < 0 && position > 3) return play(cur);
+  play((cur + by + entries.length) % entries.length);
+}
+
+function show() {
+  const e = entries[cur];
+  const playing = active && !paused;
+  rows.forEach((row, i) => (i === cur ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current")));
+  $("now-title").textContent = e.of > 1 ? `${e.n} ${e.s}/${e.of}` : e.n;
+  $("now-by").textContent = message || `${e.a} · ${e.c}`;
+  // The emulator cannot skip, so a seek shows it running up to the place asked for.
+  $("time").textContent = active && !started ? (position ? `${clock(sought)} » ${clock(position)}` : "loading") : `${clock(position)} / ${clock(length(e))}`;
+  $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("toggle-icon").setAttribute("d", playing ? "M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" : "M7 4v16l13-8z");
+  const seek = $("seek");
+  seek.max = length(e);
+  if (!dragging) {
+    seek.value = position;
+    seek.style.setProperty("--fill", `${(position / length(e)) * 100}%`);
+  }
+  document.title = active ? `${e.n} · Aleksis SID playlist` : "Aleksis SID playlist";
+  if (active && "mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: $("now-title").textContent, artist: e.a, album: "Aleksis SID playlist" });
+  }
+  if (playing && started) scope();
+}
+
+// Oscilloscope of the output, started on a rising zero crossing so it stands still.
+const canvas = $("scope"), pen = canvas.getContext("2d");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let wave, drawing = false;
+
+function trace(samples) {
+  const w = (canvas.width = canvas.clientWidth * devicePixelRatio);
+  const h = (canvas.height = canvas.clientHeight * devicePixelRatio);
+  pen.strokeStyle = "#aaa0ea";
+  pen.lineWidth = devicePixelRatio * 1.5;
+  pen.beginPath();
+  if (!samples) {
+    pen.moveTo(0, h / 2);
+    pen.lineTo(w, h / 2);
+  } else {
+    const span = samples.length / 2;
+    let from = 0;
+    while (from < span && !(samples[from] <= 0 && samples[from + 1] > 0)) from++;
+    if (from === span) from = 0;
+    for (let i = 0; i < span; i++) pen.lineTo((i / (span - 1)) * w, h / 2 - samples[from + i] * h * .48);
+  }
+  pen.stroke();
+}
+
+function scope() {
+  if (drawing || still.matches) return;
+  drawing = true;
+  wave ??= new Float32Array(analyser.fftSize);
+  requestAnimationFrame(function frame() {
+    if (!(active && !paused && started)) {
+      drawing = false;
+      return trace();
+    }
+    analyser.getFloatTimeDomainData(wave);
+    trace(wave);
+    requestAnimationFrame(frame);
+  });
+}
+
+$("toggle").onclick = toggle;
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("seek").oninput = () => (dragging = true);
+$("seek").onchange = (ev) => {
+  dragging = false;
+  play(cur, Math.min(+ev.target.value, length(entries[cur]) - 1));
+};
+// A button clicked with the mouse gives focus back, so that Space pauses
+// instead of pressing that button again.
+addEventListener("click", (ev) => ev.detail && ev.target.closest("button")?.blur());
+addEventListener("keydown", (ev) => {
+  if (ev.code === "Space" && ev.target === document.body) {
+    ev.preventDefault();
+    toggle();
+  }
+});
+addEventListener("resize", () => drawing || trace());
+if ("mediaSession" in navigator) {
+  for (const [action, handler] of [["play", toggle], ["pause", toggle], ["previoustrack", () => step(-1)], ["nexttrack", () => step(1)]]) {
+    navigator.mediaSession.setActionHandler(action, handler);
+  }
+}
+
+const linked = parseInt(location.hash.slice(1), 10);
+if (linked >= 1 && linked <= entries.length) cur = linked - 1;
+show();
+trace();
+if (location.hash) rows[cur].scrollIntoView({ block: "center" });
+</script>
+</body>
+</html>
