@@ -342,19 +342,21 @@ function step(by) {
 function show() {
   const e = entries[cur];
   const playing = active && !paused;
+  // The emulator cannot skip: after a seek it runs silently up to the place asked for.
+  const seeking = active && !started && position > 0;
+  // A touch that never reported its end must not hold the bar for good.
+  if (dragging && performance.now() - touched > 4000) dragging = false;
   rows.forEach((row, i) => (i === cur ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current")));
   $("now-title").textContent = e.of > 1 ? `${e.n} ${e.s}/${e.of}` : e.n;
-  $("now-by").textContent = message || `${e.a} · ${e.c}`;
+  $("now-by").textContent = message || (seeking ? `Seeking… ${Math.floor((sought / position) * 100)} %` : `${e.a} · ${e.c}`);
   $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("toggle-icon").setAttribute("d", playing ? "M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" : "M7 4v16l13-8z");
   const seek = $("seek");
   seek.max = length(e);
   if (!dragging) seek.value = position;
-  seek.style.setProperty("--fill", `${(seek.value / length(e)) * 100}%`);
-  let time = `${clock(dragging ? +seek.value : position)} / ${clock(length(e))}`;
-  // The emulator cannot skip, so a seek shows it running up to the place asked for.
-  if (active && !started && !dragging) time = position ? `${clock(sought)} » ${clock(position)}` : "loading";
-  $("time").textContent = time;
+  // The bar is filled up to the thumb; during a seek, up to where the emulator has got to.
+  seek.style.setProperty("--fill", `${((seeking && !dragging ? sought : seek.value) / length(e)) * 100}%`);
+  $("time").textContent = active && !started && !position && !dragging ? "loading" : `${clock(dragging ? +seek.value : position)} / ${clock(length(e))}`;
   document.title = active ? `${e.n} · Aleksis SID playlist` : "Aleksis SID playlist";
   if (active && "mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: $("now-title").textContent, artist: e.a, album: "Aleksis SID playlist" });
@@ -405,13 +407,15 @@ $("toggle").onclick = toggle;
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 // While the bar is held it shows where the finger is, not where the tune is.
-let grabbed;
+let grabbed, touched = 0;
 $("seek").onpointerdown = (ev) => {
   grabbed = ev.target.value;
   dragging = true;
+  touched = performance.now();
 };
 $("seek").oninput = () => {
   dragging = true;
+  touched = performance.now();
   show();
 };
 $("seek").onchange = (ev) => {
