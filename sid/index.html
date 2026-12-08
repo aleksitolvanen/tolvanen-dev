@@ -18,16 +18,23 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { background: var(--border); }
+html { height: 100%; background: var(--border); }
+/* The document itself never scrolls, only #page does. A phone browser hides and
+   shows its toolbar when the document scrolls, and that pushed the player about. */
 body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
   margin: 0;
-  padding: var(--gutter) var(--gutter) 9.5rem;
+  overflow: hidden;
   font: 15px/1.45 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   color: var(--ink);
 }
+#page { flex: 1; padding: var(--gutter); overflow-y: auto; overscroll-behavior: contain; outline: 0; }
 main {
   max-width: 64rem;
-  min-height: calc(100vh - 9.5rem - var(--gutter));
+  min-height: 100%;
   margin: 0 auto;
   padding: clamp(1rem, 4vw, 2.5rem) clamp(.75rem, 3vw, 2.5rem) 2rem;
   background: var(--screen);
@@ -80,8 +87,6 @@ footer { margin-top: 2.5rem; color: var(--dim); font-size: .87rem; }
 footer p { max-width: 80ch; margin: .6rem 0; }
 
 #player {
-  position: fixed;
-  inset: auto 0 0;
   padding: 0 var(--gutter) env(safe-area-inset-bottom);
   background: var(--bar);
   border-top: 3px solid var(--border);
@@ -140,7 +145,6 @@ footer p { max-width: 80ch; margin: .6rem 0; }
   .keys button { width: 2.5rem; }
   #time { flex-basis: 100%; text-align: right; font-size: .9em; }
   /* The seek bar goes above the buttons, away from the edge of the screen, and is a thumb tall. */
-  body { padding-bottom: 11.5rem; }
   #player { display: flex; flex-direction: column; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
   #scope { height: 1.75rem; }
   #seek { order: 1; height: 2.75rem; }
@@ -157,6 +161,7 @@ footer p { max-width: 80ch; margin: .6rem 0; }
 </style>
 </head>
 <body>
+<div id="page" tabindex="-1">
 <main>
   <header>
     <h1>**** Aleksis SID playlist ****</h1>
@@ -173,6 +178,7 @@ footer p { max-width: 80ch; margin: .6rem 0; }
     <p>Emulation by <a href="https://github.com/libsidplayfp/libsidplayfp">libsidplayfp</a>, compiled to WebAssembly by <a href="https://github.com/chrisgleissner/libsidplayfp-wasm">libsidplayfp-wasm</a> and used unmodified under the GPL, version 2 or later: <a href="engine/LICENSE.txt">licence</a>, <a href="engine/THIRD-PARTY-NOTICES.md">notices</a>, <a href="engine/complete-source.tar.gz">source</a>.</p>
   </footer>
 </main>
+</div>
 
 <section id="player" aria-label="Player">
   <canvas id="scope" aria-hidden="true"></canvas>
@@ -415,11 +421,11 @@ $("seek").onchange = (ev) => {
 // Letting go where it was grabbed fires no change event.
 $("seek").onpointerup = (ev) => ev.target.value === grabbed && (dragging = false);
 $("seek").onpointercancel = () => (dragging = false);
-// A button clicked with the mouse gives focus back, so that Space pauses
-// instead of pressing that button again.
-addEventListener("click", (ev) => ev.detail && ev.target.closest("button")?.blur());
+// A button clicked with the mouse hands focus to the list, so that Space pauses
+// instead of pressing that button again and the arrow keys still scroll.
+addEventListener("click", (ev) => ev.detail && ev.target.closest("button") && $("page").focus({ preventScroll: true }));
 addEventListener("keydown", (ev) => {
-  if (ev.code === "Space" && ev.target === document.body) {
+  if (ev.code === "Space" && !ev.target.closest("button, input, a")) {
     ev.preventDefault();
     toggle();
   }
@@ -436,6 +442,7 @@ if (linked >= 1 && linked <= entries.length) cur = linked - 1;
 show();
 trace();
 if (location.hash) rows[cur].scrollIntoView({ block: "center" });
+$("page").focus({ preventScroll: true }); // so that the arrow and page keys scroll the list
 </script>
 </body>
 </html>
