@@ -24,7 +24,7 @@
 	// The song plays in the page's own audio player: decoded for the engine's
 	// sample playback it filled about 250 MB. The page keeps one player for
 	// the whole visit, so the song carries on between menu and level.
-	var SONG = 'GaasRoads.song.m4a';
+	var SONG = 'GaasRoads.song.mp3';
 	var VOLUME = Math.pow(10, -8 / 20); // the engine played it at -8 dB
 	var player = null;
 	var wanted = true;      // music on, as the engine's M key and button set it
