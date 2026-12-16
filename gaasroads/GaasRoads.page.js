@@ -27,7 +27,7 @@
 	var SONG = 'GaasRoads.song.mp3';
 	var VOLUME = Math.pow(10, -8 / 20); // the engine played it at -8 dB
 	var player = null;
-	var wanted = true;      // music on, as the engine's M key and button set it
+	var wanted = false;     // music on: the engine says so once it has read the save, so a song left off never starts
 	var gestured = false;   // a key or tap has been seen; browsers allow sound after one
 
 	function make() {
