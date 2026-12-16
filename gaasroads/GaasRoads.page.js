@@ -15,6 +15,39 @@
 		});
 	}
 
+	// On a phone or tablet the picture is always drawn sideways. While the page is
+	// taller than it is wide, the canvas and the loading screen are turned a
+	// quarter turn clockwise, the picture's top at the screen's right edge, for a
+	// player who turns the phone to the left. The engine reads innerWidth and
+	// innerHeight to size its canvas, so it is told the sideways size. This runs
+	// before the engine, so nothing is ever drawn upright.
+	var wide = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+	var high = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+	var canTurn = window.matchMedia('(pointer: coarse)').matches && !!(wide && wide.get && high && high.get);
+	function pageW() { return wide.get.call(window); }
+	function pageH() { return high.get.call(window); }
+	function turned() { return canTurn && pageW() < pageH(); }
+	if (canTurn) {
+		Object.defineProperty(window, 'innerWidth', { configurable: true, get: function () { return Math.max(pageW(), pageH()); } });
+		Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return Math.min(pageW(), pageH()); } });
+		var css = document.createElement('style');
+		// The engine's page places #status by all four sides, so the far two are cleared
+		css.textContent = '.gaas-turned #canvas, .gaas-turned #status { position: fixed; left: 0; top: 0;' +
+			' transform-origin: 0 0; transform: translate(var(--gaas-short), 0) rotate(90deg); }' +
+			' .gaas-turned #status { right: auto; bottom: auto; width: var(--gaas-long); height: var(--gaas-short); }';
+		document.head.appendChild(css);
+		var place = function () {
+			var root = document.documentElement;
+			root.style.setProperty('--gaas-long', Math.max(pageW(), pageH()) + 'px');
+			root.style.setProperty('--gaas-short', Math.min(pageW(), pageH()) + 'px');
+			root.classList.toggle('gaas-turned', turned());
+		};
+		// Added before the engine's own listener, so the turn is in place when it redraws
+		window.addEventListener('resize', place);
+		place();
+	}
+	window.gaasPicture = { turned: turned };
+
 	// Safari mutes a page's sound while the phone's silent switch is on unless
 	// the page declares that it plays media.
 	if (navigator.audioSession) {
